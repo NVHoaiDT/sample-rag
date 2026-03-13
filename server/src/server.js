@@ -25,8 +25,6 @@ app.get('/', async (req, res, next) => {
    });
 });
 
-app.use(auth);
-
 // fetch routes
 let chatRouter = require('./routes/chat.route');
 
