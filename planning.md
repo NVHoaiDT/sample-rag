@@ -93,3 +93,10 @@ Summary
 ────────────────────────────────────────────────────────────
 Passed: 14/14
 ````
+
+[ ] Phase 2:
+
+- [x] `GET /chat/getChat?message=...` — embeds the user message with `nomic-embed-text` via Ollama and returns the vector
+- [ ] Similarity-search ChromaDB (top 3–5 chunks)
+- [ ] Build prompt and send to Ollama llama3.2
+- [ ] Return answer
