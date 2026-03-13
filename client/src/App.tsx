@@ -1,121 +1,150 @@
-import { useState } from 'react'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import heroImg from './assets/hero.png'
-import './App.css'
+import { useState, useRef, useEffect } from 'react';
+import type { FormEvent, KeyboardEvent } from 'react';
+import axios from 'axios';
+import './App.css';
 
-function App() {
-  const [count, setCount] = useState(0)
+type Role = 'user' | 'assistant';
 
-  return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
-
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+interface Message {
+   role: Role;
+   content: string;
+   context?: string;
 }
 
-export default App
+function App() {
+   const [messages, setMessages] = useState<Message[]>([]);
+   const [input, setInput] = useState('');
+   const [loading, setLoading] = useState(false);
+   const bottomRef = useRef<HTMLDivElement>(null);
+
+   useEffect(() => {
+      bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+   }, [messages, loading]);
+
+   const send = async () => {
+      const trimmed = input.trim();
+      if (!trimmed || loading) return;
+
+      setMessages((prev) => [
+         ...prev,
+         { role: 'user', content: trimmed, context: 'test' },
+      ]);
+      setInput('');
+      setLoading(true);
+
+      try {
+         const { data } = await axios.get('/chat/getChat', {
+            params: { message: trimmed },
+         });
+         setMessages((prev) => [
+            ...prev,
+            { role: 'assistant', content: data.answer, context: data.prompt },
+         ]);
+      } catch {
+         setMessages((prev) => [
+            ...prev,
+            {
+               role: 'assistant',
+               content: 'Something went wrong. Please try again.',
+            },
+         ]);
+      } finally {
+         setLoading(false);
+      }
+   };
+
+   const handleSubmit = (e: FormEvent) => {
+      e.preventDefault();
+      send();
+   };
+
+   const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+         e.preventDefault();
+         send();
+      }
+   };
+
+   return (
+      <div className="chat-layout">
+         <header className="chat-header">
+            <span className="chat-header-dot" />
+            <div>
+               <h1 className="chat-title">Next.js Docs RAG</h1>
+               <p className="chat-subtitle">Ask anything about Next.js</p>
+            </div>
+         </header>
+
+         <main className="chat-messages">
+            {messages.length === 0 && (
+               <div className="chat-empty">
+                  <p>Ask a question about Next.js to get started.</p>
+               </div>
+            )}
+
+            {messages.map((msg, i) => (
+               <div key={i} className={`message message--${msg.role}`}>
+                  <div className="message-bubble">
+                     {msg.content}
+                     <br />
+                     <br />
+                     {msg.context && msg.role === 'assistant' && (
+                        <>
+                           <b>Answer based on the following context:</b>
+                           <div className="message-context">{msg.context}</div>
+                        </>
+                     )}
+                  </div>
+               </div>
+            ))}
+
+            {loading && (
+               <div className="message message--assistant">
+                  <div className="message-bubble message-bubble--typing">
+                     <span />
+                     <span />
+                     <span />
+                  </div>
+               </div>
+            )}
+
+            <div ref={bottomRef} />
+         </main>
+
+         <footer className="chat-footer">
+            <form className="chat-form" onSubmit={handleSubmit}>
+               <textarea
+                  className="chat-input"
+                  placeholder="Ask about Next.js… (Enter to send, Shift+Enter for newline)"
+                  value={input}
+                  onChange={(e) => setInput(e.target.value)}
+                  onKeyDown={handleKeyDown}
+                  disabled={loading}
+                  rows={1}
+                  autoFocus
+               />
+               <button
+                  className="chat-send"
+                  type="submit"
+                  disabled={loading || !input.trim()}
+                  aria-label="Send"
+               >
+                  <svg
+                     viewBox="0 0 24 24"
+                     fill="none"
+                     stroke="currentColor"
+                     strokeWidth="2"
+                     strokeLinecap="round"
+                     strokeLinejoin="round"
+                  >
+                     <line x1="22" y1="2" x2="11" y2="13" />
+                     <polygon points="22 2 15 22 11 13 2 9 22 2" />
+                  </svg>
+               </button>
+            </form>
+         </footer>
+      </div>
+   );
+}
+
+export default App;
